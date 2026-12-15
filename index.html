@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PT checklist</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PT">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#2747d8">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style id="css">
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10131a);--ink:light-dark(#141820,#eef1f6);--mute:light-dark(#6b7280,#9aa3b2);--line:light-dark(#e6e8ee,#262b36);--band:light-dark(#2747d8,#1b2c86);--acc:light-dark(#2747d8,#8ea0ff);--od:light-dark(#d23c1f,#ff7a5c);--soft:light-dark(#f3f5fb,#171b25)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,-apple-system,sans-serif;overflow-x:clip}
+header{background:var(--band);color:#fff;padding:calc(env(safe-area-inset-top) + 24px) 18px 22px}
+header div,main{max-width:640px;margin:0 auto}
+h1{font-size:36px;line-height:1.05;margin:0 0 4px;font-weight:800}
+#sub{opacity:.85;margin:0 0 16px}
+.bar{height:10px;border-radius:5px;background:rgba(255,255,255,.25);overflow:hidden}
+.bar i{display:block;height:100%;background:#fff;border-radius:5px;transition:width .3s}
+main{padding:8px 16px calc(env(safe-area-inset-bottom) + 48px)}
+h2{font-size:15px;font-weight:600;color:var(--mute);margin:22px 0 6px}
+.row{display:flex;gap:14px;align-items:center;width:100%;min-height:64px;padding:10px 4px;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;font:inherit;text-align:left;cursor:pointer}
+.row:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.box{flex:none;width:30px;height:30px;border-radius:50%;border:2.5px solid var(--acc);display:grid;place-items:center}
+.box svg{width:16px;height:16px;opacity:0}
+.row b{display:block;font-weight:600;font-size:17px}
+.row small{color:var(--mute);font-size:14px}
+.od .box{border-color:var(--od)}
+.tag{display:inline-block;font-size:12px;font-weight:600;color:var(--od);border:1.5px solid var(--od);border-radius:99px;padding:0 8px;margin-left:6px;vertical-align:2px}
+.on{opacity:.42}
+.on b{text-decoration:line-through}
+.on .box{background:var(--acc);border-color:var(--acc)}
+.od.on .box{background:var(--od);border-color:var(--od)}
+.on .box svg{opacity:1}
+details{border-bottom:1px solid var(--line)}
+summary{padding:12px 4px;cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:10px}
+summary::-webkit-details-marker{display:none}
+summary span{color:var(--mute);font-size:14px;text-align:right}
+details ul{margin:0 0 12px;padding:10px 14px 10px 32px;background:var(--soft);border-radius:10px;font-size:15px}
+.done{background:var(--soft);border-radius:14px;padding:16px;margin:16px 0 4px;font-weight:600}
+#note{color:var(--mute);font-size:13px;margin-top:28px}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<header><div><h1 id="day">Today</h1><p id="sub">Loading…</p><div class="bar"><i id="fill" style="width:0"></i></div></div></header>
+<main><div id="today"></div><h2 id="nextH">Coming up</h2><div id="next"></div><p id="note"></p></main>
+<script id="app">
+{
+const END='2027-01-31', K='pt-state-v1';
+const EX={
+  ham:['Hamstring stretch','3 × 30 sec each side'],
+  calf:['Calf stretch','3 × 30 sec each side'],
+  sit:['Sit on feet','3 × 30 sec'],
+  sitt:['Sit on feet, toes','3 × 30 sec'],
+  inv:['Inversions','3 × 10'],
+  ev:['Eversions','3 × 10'],
+  band:['Band walks','3 × down and back'],
+  sqh:['Squats to heel raises','3 × 10'],
+  scr:['Toe scrunches','3 × 10 each side'],
+  cr:['Calf raises','3 × 12 each side'],
+  sl:['Sliding squats','2 × 10 each side'],
+  ts:['Toe stretches','10 × 10 sec']
+};
+const DAILY=['ham','calf','sit','sitt','inv','ev'], A=['band','sqh','scr'], B=['cr','sl','ts'];
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const add=(k,n)=>{const d=parse(k);d.setDate(d.getDate()+n);return key(d)};
+const nice=(k,o)=>parse(k).toLocaleDateString('en-US',o||{weekday:'short',month:'short',day:'numeric'});
+
+let state={start:'2026-12-15',rev:0,done:{}};
+try{const l=JSON.parse(localStorage.getItem(K));if(l&&l.done)state=l}catch(e){}
+
+const sched=k=>{if(k<state.start||k>END)return[];const i=Math.round((parse(k)-parse(state.start))/864e5);return[...DAILY,...(i%2?B:A)]};
+const has=(k,id)=>(state.done[k]||[]).includes(id);
+
+function overdue(today){
+  const out=[];
+  for(const e of Object.keys(EX)){
+    let last=null;
+    for(const k in state.done) if(k<today&&state.done[k].includes('od:'+e)&&(!last||k>last))last=k;
+    let first=null;
+    for(let k=state.start;k<today&&k<=END;k=add(k,1))
+      if(sched(k).includes(e)&&!has(k,e)&&(!last||k>=last)){first=k;break}
+    if(first)out.push({id:'od:'+e,e,since:first});
+  }
+  return out;
+}
+
+const tick='<svg viewBox="0 0 16 16"><path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+let T;
+function render(){
+  T=key(new Date());
+  const ods=overdue(T), items=[...ods,...sched(T).map(e=>({id:e,e}))];
+  const n=items.filter(x=>has(T,x.id)).length;
+  $('day').textContent=nice(T,{weekday:'long',month:'short',day:'numeric'});
+  $('sub').textContent=!items.length?'Nothing scheduled today':n===items.length?'All done for today':`${n} of ${items.length} done · ${items.length-n} to go`;
+  $('fill').style.width=(items.length?n/items.length*100:0)+'%';
+  $('today').innerHTML=(items.length&&n===items.length?'<div class="done">Nice work. Everything for today is checked off.</div>':'')+
+    items.map(x=>{const[name,det]=EX[x.e],on=has(T,x.id),od=!!x.since;
+      return `<button class="row${on?' on':''}${od?' od':''}" data-id="${x.id}" aria-pressed="${on}"><span class="box">${tick}</span><span><b>${name}${od?`<span class="tag">Overdue · ${nice(x.since,{month:'short',day:'numeric'})}</span>`:''}</b><small>${det}</small></span></button>`}).join('');
+  const days=[];for(let k=add(T,1);k<=END;k=add(k,1))days.push(k);
+  $('nextH').hidden=!days.length;
+  $('next').innerHTML=days.map(k=>{const s=sched(k),x=s.filter(e=>!DAILY.includes(e));
+    return `<details><summary><b>${nice(k)}</b><span>6 daily + ${x.map(e=>EX[e][0]).join(', ')}</span></summary><ul>${s.map(e=>`<li>${EX[e][0]} · ${EX[e][1]}</li>`).join('')}</ul></details>`}).join('');
+  if(T>END)$('today').innerHTML+='<div class="done">The schedule ran through Jan 31. Ask Claude to extend it.</div>';
+}
+
+let ac;
+function ding(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();const t=ac.currentTime;
+  [[1318.5,.22],[2637,.06],[1975.5,.05]].forEach(([f,v])=>{const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+1.3);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+1.4)})}catch(e){}}
+
+function save(){try{localStorage.setItem(K,JSON.stringify(state))}catch(e){}}
+
+$('today').addEventListener('click',ev=>{const b=ev.target.closest('.row');if(!b)return;
+  const id=b.dataset.id,l=state.done[T]||(state.done[T]=[]),i=l.indexOf(id);
+  if(i<0){l.push(id);ding()}else l.splice(i,1);
+  state.rev=Date.now();render();save()});
+
+render();
+setInterval(()=>{if(key(new Date())!==T)render()},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
+$('note').textContent='Every day: the 6 stretches. Other exercises alternate between two sets, every other day.';
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
