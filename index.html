@@ -26,12 +26,28 @@ h1{font-size:36px;line-height:1.05;margin:0 0 4px;font-weight:800}
 .bar i{display:block;height:100%;background:#fff;border-radius:5px;transition:width .3s}
 main{padding:8px 16px calc(env(safe-area-inset-bottom) + 48px)}
 h2{font-size:15px;font-weight:600;color:var(--mute);margin:22px 0 6px}
-.row{display:flex;gap:14px;align-items:center;width:100%;min-height:64px;padding:10px 4px;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;font:inherit;text-align:left;cursor:pointer}
+.item{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)}
+.row{display:flex;flex:1;gap:14px;align-items:center;width:100%;min-height:64px;padding:10px 4px;background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .row:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .box{flex:none;width:30px;height:30px;border-radius:50%;border:2.5px solid var(--acc);display:grid;place-items:center}
 .box svg{width:16px;height:16px;opacity:0}
 .row b{display:block;font-weight:600;font-size:17px}
 .row small{color:var(--mute);font-size:14px}
+.tm{flex:none;min-width:58px;height:44px;border-radius:22px;border:2px solid var(--acc);background:none;color:var(--acc);font:600 15px Figtree,system-ui,sans-serif;cursor:pointer}
+.tm:focus-visible,#tmr button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#tmr{position:fixed;left:0;right:0;bottom:0;background:var(--band);color:#fff;padding:14px 16px calc(env(safe-area-inset-bottom) + 14px);box-shadow:0 -6px 24px rgba(0,0,0,.18)}
+#tmr>div{max-width:640px;margin:0 auto}
+#tmr p{margin:0;display:flex;justify-content:space-between;align-items:center;gap:10px;opacity:.9}
+#tt{display:block;font-size:64px;font-weight:800;line-height:1.1;text-align:center;font-variant-numeric:tabular-nums}
+#tmr.end #tt{animation:fl .5s 4}
+@keyframes fl{50%{opacity:.2}}
+.tb{display:grid;grid-template-columns:1fr 1fr 1.6fr 1.3fr;gap:8px;margin-top:8px}
+.tb button,#tx{height:48px;border-radius:24px;border:2px solid rgba(255,255,255,.6);background:none;color:#fff;font:600 16px Figtree,system-ui,sans-serif;cursor:pointer}
+.tb .sel{background:rgba(255,255,255,.22);border-color:#fff}
+#tgo{background:#fff;color:#1b2c86;border-color:#fff}
+#tx{width:44px;height:44px;font-size:22px;line-height:1}
+body.tmo main{padding-bottom:260px}
+@media(prefers-reduced-motion:reduce){#tmr.end #tt{animation:none}}
 .od .box{border-color:var(--od)}
 .tag{display:inline-block;font-size:12px;font-weight:600;color:var(--od);border:1.5px solid var(--od);border-radius:99px;padding:0 8px;margin-left:6px;vertical-align:2px}
 .on{opacity:.42}
@@ -52,14 +68,15 @@ details ul{margin:0 0 12px;padding:10px 14px 10px 32px;background:var(--soft);bo
 <body>
 <header><div><h1 id="day">Today</h1><p id="sub">Loading…</p><div class="bar"><i id="fill" style="width:0"></i></div></div></header>
 <main><div id="today"></div><h2 id="nextH">Coming up</h2><div id="next"></div><p id="note"></p></main>
+<div id="tmr" hidden><div><p><span id="tl">Timer</span><button id="tx" aria-label="Close timer">×</button></p><b id="tt" aria-live="polite">0:30</b><div class="tb"><button id="t10">10s</button><button id="t30">30s</button><button id="tgo">Start</button><button id="trs">Reset</button></div></div></div>
 <script id="app">
 {
 const END='2027-01-31', K='pt-state-v1';
 const EX={
-  ham:['Hamstring stretch','3 × 30 sec each side'],
-  calf:['Calf stretch','3 × 30 sec each side'],
-  sit:['Sit on feet','3 × 30 sec'],
-  sitt:['Sit on feet, toes','3 × 30 sec'],
+  ham:['Hamstring stretch','3 × 30 sec each side',30],
+  calf:['Calf stretch','3 × 30 sec each side',30],
+  sit:['Sit on feet','3 × 30 sec',30],
+  sitt:['Sit on feet, toes','3 × 30 sec',30],
   inv:['Inversions','3 × 10'],
   ev:['Eversions','3 × 10'],
   band:['Band walks','3 × down and back'],
@@ -67,7 +84,7 @@ const EX={
   scr:['Toe scrunches','3 × 10 each side'],
   cr:['Calf raises','3 × 12 each side'],
   sl:['Sliding squats','2 × 10 each side'],
-  ts:['Toe stretches','10 × 10 sec']
+  ts:['Toe stretches','10 × 10 sec',10]
 };
 const DAILY=['ham','calf','sit','sitt','inv','ev'], A=['band','sqh','scr'], B=['cr','sl','ts'];
 const $=id=>document.getElementById(id);
@@ -107,7 +124,8 @@ function render(){
   $('fill').style.width=(items.length?n/items.length*100:0)+'%';
   $('today').innerHTML=(items.length&&n===items.length?'<div class="done">Nice work. Everything for today is checked off.</div>':'')+
     items.map(x=>{const[name,det]=EX[x.e],on=has(T,x.id),od=!!x.since;
-      return `<button class="row${on?' on':''}${od?' od':''}" data-id="${x.id}" aria-pressed="${on}"><span class="box">${tick}</span><span><b>${name}${od?`<span class="tag">Overdue · ${nice(x.since,{month:'short',day:'numeric'})}</span>`:''}</b><small>${det}</small></span></button>`}).join('');
+      const sec=EX[x.e][2];
+      return `<div class="item"><button class="row${on?' on':''}${od?' od':''}" data-id="${x.id}" aria-pressed="${on}"><span class="box">${tick}</span><span><b>${name}${od?`<span class="tag">Overdue · ${nice(x.since,{month:'short',day:'numeric'})}</span>`:''}</b><small>${det}</small></span></button>${sec?`<button class="tm" data-e="${x.e}" aria-label="${sec} second timer for ${name}">${sec}s</button>`:''}</div>`}).join('');
   const days=[];for(let k=add(T,1);k<=END;k=add(k,1))days.push(k);
   $('nextH').hidden=!days.length;
   $('next').innerHTML=days.map(k=>{const s=sched(k),x=s.filter(e=>!DAILY.includes(e));
@@ -119,9 +137,26 @@ let ac;
 function ding(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();const t=ac.currentTime;
   [[1318.5,.22],[2637,.06],[1975.5,.05]].forEach(([f,v])=>{const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+1.3);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+1.4)})}catch(e){}}
 
+function beep(f,at,len){const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(.25,at+.01);g.gain.exponentialRampToValueAtTime(.0001,at+len);o.connect(g).connect(ac.destination);o.start(at);o.stop(at+len+.05)}
+function unlock(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}}
+function alarm(){try{const t=ac.currentTime;[0,.28,.56].forEach((d,i)=>beep(i<2?1046.5:1568,t+d,i<2?.22:.9))}catch(e){}}
+let dur=30,left=30,endAt=0,tick_=null,lock=null;
+function show(){$('tt').textContent=Math.floor(Math.ceil(left)/60)+':'+pad(Math.ceil(left)%60);$('tgo').textContent=tick_?'Pause':left<dur&&left>0?'Resume':'Start';
+  $('t10').classList.toggle('sel',dur===10);$('t30').classList.toggle('sel',dur===30)}
+async function wake(on){try{if(on&&!lock&&navigator.wakeLock)lock=await navigator.wakeLock.request('screen');else if(!on&&lock){lock.release();lock=null}}catch(e){}}
+function stop(){clearInterval(tick_);tick_=null;wake(false)}
+function step(){left=Math.max(0,(endAt-Date.now())/1000);if(left<=0){stop();left=0;alarm();$('tmr').classList.add('end')}show()}
+function setD(s){stop();dur=left=s;$('tmr').classList.remove('end');show()}
+function openT(name,s){$('tl').textContent=name;$('tmr').hidden=false;document.body.classList.add('tmo');setD(s)}
+$('t10').onclick=()=>setD(10);$('t30').onclick=()=>setD(30);$('trs').onclick=()=>setD(dur);
+$('tgo').onclick=()=>{unlock();if(tick_){stop();show();return}if(left<=0)left=dur;$('tmr').classList.remove('end');endAt=Date.now()+left*1000;tick_=setInterval(step,100);wake(true);show()};
+$('tx').onclick=()=>{stop();$('tmr').hidden=true;document.body.classList.remove('tmo')};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&tick_){step();wake(true)}});
+
 function save(){try{localStorage.setItem(K,JSON.stringify(state))}catch(e){}}
 
-$('today').addEventListener('click',ev=>{const b=ev.target.closest('.row');if(!b)return;
+$('today').addEventListener('click',ev=>{const t=ev.target.closest('.tm');if(t){openT(EX[t.dataset.e][0],EX[t.dataset.e][2]);return}
+  const b=ev.target.closest('.row');if(!b)return;
   const id=b.dataset.id,l=state.done[T]||(state.done[T]=[]),i=l.indexOf(id);
   if(i<0){l.push(id);ding()}else l.splice(i,1);
   state.rev=Date.now();render();save()});
