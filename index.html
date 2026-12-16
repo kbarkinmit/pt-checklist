@@ -47,6 +47,9 @@ h2{font-size:15px;font-weight:600;color:var(--mute);margin:22px 0 6px}
 #tgo{background:#fff;color:#1b2c86;border-color:#fff}
 #tx{width:44px;height:44px;font-size:22px;line-height:1}
 body.tmo main{padding-bottom:260px}
+#rem{margin-top:28px;display:grid;gap:6px;justify-items:start}
+#remb{height:48px;padding:0 20px;border-radius:24px;border:2px solid var(--acc);background:none;color:var(--acc);font:600 16px Figtree,system-ui,sans-serif;cursor:pointer}
+#remt{color:var(--mute);font-size:14px}
 @media(prefers-reduced-motion:reduce){#tmr.end #tt{animation:none}}
 .od .box{border-color:var(--od)}
 .tag{display:inline-block;font-size:12px;font-weight:600;color:var(--od);border:1.5px solid var(--od);border-radius:99px;padding:0 8px;margin-left:6px;vertical-align:2px}
@@ -67,11 +70,12 @@ details ul{margin:0 0 12px;padding:10px 14px 10px 32px;background:var(--soft);bo
 </head>
 <body>
 <header><div><h1 id="day">Today</h1><p id="sub">Loading…</p><div class="bar"><i id="fill" style="width:0"></i></div></div></header>
-<main><div id="today"></div><h2 id="nextH">Coming up</h2><div id="next"></div><p id="note"></p></main>
+<main><div id="today"></div><h2 id="nextH">Coming up</h2><div id="next"></div><div id="rem" hidden><button id="remb"></button><small id="remt"></small></div><p id="note"></p></main>
 <div id="tmr" hidden><div><p><span id="tl">Timer</span><button id="tx" aria-label="Close timer">×</button></p><b id="tt" aria-live="polite">0:30</b><div class="tb"><button id="t10">10s</button><button id="t30">30s</button><button id="tgo">Start</button><button id="trs">Reset</button></div></div></div>
 <script id="app">
 {
 const END='2027-01-31', K='pt-state-v1';
+const W='__WORKER__', VAPID='BMaQ28YPYCdtV2u8VOlDEHu282PKn_ln5GlSy2teiLcMgmi-MXW7otDogCYg-AU5bGBtJdx4lM2WaK9WlIrjVlw';
 const EX={
   ham:['Hamstring stretch','3 × 30 sec each side',30,6],
   calf:['Calf stretch','3 × 30 sec each side',30,6],
@@ -131,6 +135,7 @@ function render(){
   $('nextH').hidden=!days.length;
   $('next').innerHTML=days.map(k=>{const s=sched(k),x=s.filter(e=>!DAILY.includes(e));
     return `<details><summary><b>${nice(k)}</b><span>6 daily + ${x.map(e=>EX[e][0]).join(', ')}</span></summary><ul>${s.map(e=>`<li>${EX[e][0]} · ${EX[e][1]}</li>`).join('')}</ul></details>`}).join('');
+  report(T,items.length>0&&n===items.length);
   if(T>END)$('today').innerHTML+='<div class="done">The schedule ran through Jan 31. Ask Claude to extend it.</div>';
 }
 
@@ -154,6 +159,21 @@ $('tgo').onclick=()=>{unlock();if(tick_){stop();show();return}if(left<=0)left=du
 $('tx').onclick=()=>{stop();cur=null;$('tmr').hidden=true;document.body.classList.remove('tmo')};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&tick_){step();wake(true)}});
 
+let sent=null;
+function post(p,o){return fetch(W+p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)})}
+function report(d,c){const k=d+c;if(k===sent)return;post('/status',{date:d,complete:c}).then(r=>{if(r.ok)sent=k}).catch(()=>{})}
+const u8=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+async function remUI(){const box=$('rem'),b=$('remb'),t=$('remt');box.hidden=false;
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){b.hidden=true;t.textContent='To get reminders, open this app from its Home Screen icon.';return}
+  const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();
+  if(sub&&Notification.permission==='granted'){b.textContent='Send a test reminder';t.textContent='Reminders are on: 8am, noon and 8pm, only if today isn’t finished.';
+    b.onclick=async()=>{t.textContent='Sending…';try{await post('/subscribe',sub.toJSON());await post('/test',{});t.textContent='Test sent. It should arrive in a few seconds.'}catch(e){t.textContent='Couldn’t reach the reminder server.'}};
+    post('/subscribe',sub.toJSON()).catch(()=>{});return}
+  b.textContent='Turn on reminders';t.textContent=Notification.permission==='denied'?'Notifications are blocked. Allow them in Settings, Notifications, PT.':'Get a nudge at 8am, noon and 8pm if today isn’t finished.';
+  b.onclick=async()=>{try{if(await Notification.requestPermission()!=='granted'){t.textContent='Notifications weren’t allowed.';return}
+    const s=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(VAPID)});
+    const r=await post('/subscribe',s.toJSON());if(!r.ok)throw 0;sent=null;render();remUI()}catch(e){t.textContent='Something went wrong turning on reminders. Try again.'}}}
+
 function save(){try{localStorage.setItem(K,JSON.stringify(state))}catch(e){}}
 
 $('today').addEventListener('click',ev=>{const t=ev.target.closest('.tm');if(t){openT(t.dataset.e);return}
@@ -168,6 +188,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()})
 $('note').textContent='Every day: the 6 stretches. Other exercises alternate between two sets, every other day.';
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+remUI().catch(()=>{});
 }
 </script>
 </body>
