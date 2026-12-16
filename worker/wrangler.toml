@@ -1,0 +1,11 @@
+name = "pt-reminders"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[[kv_namespaces]]
+binding = "PT"
+id = "9104027b216b4347b46f6715ef1860f8"
+
+[triggers]
+crons = ["0 * * * *"]

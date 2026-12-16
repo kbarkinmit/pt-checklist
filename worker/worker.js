@@ -1,5 +1,5 @@
-// PT reminder server: stores push subscriptions and today's status,
-// and every hour sends a reminder at 8am, noon and 8pm if today isn't done.
+// PT reminder server: stores push subscriptions, the phone's time zone and today's status,
+// and every hour sends a reminder at 8am, noon and 8pm (phone's local time) if today isn't done.
 const TZ = 'America/New_York';
 const HOURS = [8, 12, 20];
 const END = '2027-01-31';
@@ -14,9 +14,9 @@ const CORS = {
 
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'Content-Type': 'application/json', ...CORS } });
 
-function local(now = new Date()) {
+function local(now = new Date(), tz = TZ) {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
-    timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23',
+    timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23',
   }).formatToParts(now).map(x => [x.type, x.value]));
   return { date: `${p.year}-${p.month}-${p.day}`, hour: +p.hour };
 }
@@ -35,7 +35,7 @@ async function vapid(endpoint, env) {
 }
 
 async function remind(env, force = false) {
-  const { date, hour } = local();
+  const { date, hour } = local(new Date(), (await env.PT.get('tz')) || TZ);
   if (!force && (!HOURS.includes(hour) || date > END)) return 'not a reminder hour';
   if (!force && (await env.PT.get('done:' + date)) === '1') return 'already done';
   const list = await env.PT.list({ prefix: 'sub:' });
@@ -56,9 +56,12 @@ export default {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
     const path = new URL(req.url).pathname;
-    if (req.method !== 'POST') return json({ ok: true, now: local() });
+    if (req.method !== 'POST') return json({ ok: true, now: local(new Date(), (await env.PT.get('tz')) || TZ) });
     let b;
     try { b = await req.json(); } catch { return json({ error: 'bad json' }, 400); }
+    if (typeof b.tz === 'string' && b.tz.length < 64) {
+      try { new Intl.DateTimeFormat('en-US', { timeZone: b.tz }); await env.PT.put('tz', b.tz); } catch {}
+    }
 
     if (path === '/subscribe') {
       let host;

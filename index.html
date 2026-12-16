@@ -75,7 +75,7 @@ details ul{margin:0 0 12px;padding:10px 14px 10px 32px;background:var(--soft);bo
 <script id="app">
 {
 const END='2027-01-31', K='pt-state-v1';
-const W='__WORKER__', VAPID='BMaQ28YPYCdtV2u8VOlDEHu282PKn_ln5GlSy2teiLcMgmi-MXW7otDogCYg-AU5bGBtJdx4lM2WaK9WlIrjVlw';
+const W='https://pt-reminders.kbarkinmit.workers.dev', VAPID='BMaQ28YPYCdtV2u8VOlDEHu282PKn_ln5GlSy2teiLcMgmi-MXW7otDogCYg-AU5bGBtJdx4lM2WaK9WlIrjVlw';
 const EX={
   ham:['Hamstring stretch','3 × 30 sec each side',30,6],
   calf:['Calf stretch','3 × 30 sec each side',30,6],
@@ -160,8 +160,9 @@ $('tx').onclick=()=>{stop();cur=null;$('tmr').hidden=true;document.body.classLis
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&tick_){step();wake(true)}});
 
 let sent=null;
-function post(p,o){return fetch(W+p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)})}
-function report(d,c){const k=d+c;if(k===sent)return;post('/status',{date:d,complete:c}).then(r=>{if(r.ok)sent=k}).catch(()=>{})}
+const tz=()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone}catch(e){return''}};
+function post(p,o){return fetch(W+p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...o,tz:tz()})})}
+function report(d,c){const k=d+c+tz();if(k===sent)return;post('/status',{date:d,complete:c}).then(r=>{if(r.ok)sent=k}).catch(()=>{})}
 const u8=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
 async function remUI(){const box=$('rem'),b=$('remb'),t=$('remt');box.hidden=false;
   if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){b.hidden=true;t.textContent='To get reminders, open this app from its Home Screen icon.';return}
